@@ -1,0 +1,52 @@
+# ==============================================================================
+# Alertmanager Configuration (Default Out-of-the-Box Working Mode)
+#
+# This configuration runs cleanly without requiring external SMTP credentials.
+# Fired alerts appear in the Alertmanager Web UI at http://<host>:9093.
+#
+# To enable email notifications securely using environment variables, see:
+#   - alertmanager/alertmanager.email.yml.template
+#   - docs/alert-configuration.md
+# ==============================================================================
+
+global:
+  resolve_timeout: 5m
+
+route:
+  group_by: ["alertname", "severity", "instance"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  receiver: "cloud-support-default"
+  routes:
+    - matchers:
+        - severity="critical"
+      group_wait: 10s
+      repeat_interval: 1h
+      receiver: "cloud-support-critical"
+
+receivers:
+  - name: "cloud-support-default"
+    # Default receiver logs/queues alerts internally inside Alertmanager UI (:9093)
+    # so the stack runs without external credentials.
+    # Example email configuration (populate via alertmanager.email.yml.template + envsubst):
+    # email_configs:
+    #   - to: "${ALERT_EMAIL_TO}"
+    #     from: "${SMTP_FROM}"
+    #     smarthost: "${SMTP_SMARTHOST}"
+    #     auth_username: "${SMTP_AUTH_USERNAME}"
+    #     auth_identity: "${SMTP_AUTH_USERNAME}"
+    #     auth_password: "${SMTP_AUTH_PASSWORD}"
+    #     require_tls: true
+    #     send_resolved: true
+
+  - name: "cloud-support-critical"
+    # Dedicated critical-severity route (falls back to Alertmanager UI until email/Slack is configured)
+
+inhibit_rules:
+  - source_matchers:
+      - alertname="ServerMonitoringFailure"
+      - severity="critical"
+    target_matchers:
+      - alertname="NodeExporterDown"
+    equal: ["instance"]

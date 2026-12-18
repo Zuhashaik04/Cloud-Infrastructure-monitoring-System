@@ -1,0 +1,29 @@
+flowchart TB
+    subgraph AWS["AWS Cloud (EC2 Ubuntu Linux Server)"]
+        direction TB
+        HostOS["Ubuntu Linux Kernel & Filesystem<br/>(/proc, /sys, /rootfs)"]
+
+        subgraph Docker["Docker Compose Stack (Bridge Network: monitoring-net)"]
+            direction TB
+            NE["Node Exporter Container<br/>prom/node-exporter:v1.8.2<br/>Port 9100"]
+            PROM["Prometheus Container<br/>prom/prometheus:v2.53.3<br/>Port 9090<br/>Scrape Interval: 15s"]
+            RULES["Alert Rules Engine<br/>/etc/prometheus/alerts.yml<br/>(HighCPU, HighMem, HighDisk, Down)"]
+            AM["Alertmanager Container<br/>prom/alertmanager:v0.27.0<br/>Port 9093<br/>Grouping & Routing"]
+            GRAF["Grafana Container<br/>grafana/grafana:11.2.2<br/>Port 3000<br/>Auto-Provisioned Dashboard"]
+        end
+
+        Scripts["Bash Automation Scripts<br/>(check_server_health.sh, check_cpu_usage.sh,<br/>check_memory_usage.sh, check_disk_usage.sh,<br/>generate_incident_report.sh)"]
+    end
+
+    Admin["Cloud Support Engineer<br/>(SSH / Trusted IP / SSH Tunnel)"]
+    Notify["Notification Channel<br/>(Alertmanager UI / Optional SMTP Email)"]
+
+    HostOS -->|"Read-only host mounts<br/>(/proc, /sys, /)"| NE
+    NE -->|"System Metrics (/metrics :9100)"| PROM
+    PROM -->|"Evaluates PromQL rules"| RULES
+    RULES -->|"Fires Alerts (:9093)"| AM
+    AM -->|"Groups & Routes Alerts"| Notify
+    PROM -->|"PromQL Data Source (:9090)"| GRAF
+    GRAF -->|"Monitoring Dashboard (:3000)"| Admin
+    Admin -->|"SSH & CLI Triage"| Scripts
+    HostOS -->|"Direct CLI checks"| Scripts

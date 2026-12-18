@@ -1,0 +1,59 @@
+groups:
+  - name: infrastructure_resource_alerts
+    rules:
+      - alert: HighCPUUsage
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100) > 80
+        for: 2m
+        labels:
+          severity: warning
+          category: compute
+          component: cpu
+        annotations:
+          summary: "High CPU utilization detected on {{ $labels.instance }}"
+          description: "CPU usage has exceeded 80% for more than 2 minutes (current value: {{ printf \"%.2f\" $value }}%). Investigate top CPU-consuming processes."
+
+      - alert: HighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 2m
+        labels:
+          severity: warning
+          category: compute
+          component: memory
+        annotations:
+          summary: "High memory utilization detected on {{ $labels.instance }}"
+          description: "Memory usage has exceeded 85% for more than 2 minutes (current value: {{ printf \"%.2f\" $value }}%). Check for memory leaks or OOM risk."
+
+      - alert: HighDiskUsage
+        expr: (1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|fuse.lxcfs|squashfs|vfat|overlay|nsfs|proc|sysfs|devtmpfs",mountpoint!~"/boot.*|/var/lib/docker.*"} / node_filesystem_size_bytes{fstype!~"tmpfs|fuse.lxcfs|squashfs|vfat|overlay|nsfs|proc|sysfs|devtmpfs",mountpoint!~"/boot.*|/var/lib/docker.*"})) * 100 > 85
+        for: 2m
+        labels:
+          severity: warning
+          category: storage
+          component: disk
+        annotations:
+          summary: "High disk utilization on {{ $labels.instance }} ({{ $labels.mountpoint }})"
+          description: "Disk usage on mountpoint {{ $labels.mountpoint }} has exceeded 85% for more than 2 minutes (current value: {{ printf \"%.2f\" $value }}%)."
+
+  - name: availability_and_health_alerts
+    rules:
+      - alert: NodeExporterDown
+        expr: up{job="node-exporter"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          category: availability
+          component: node-exporter
+        annotations:
+          summary: "Node Exporter is down on {{ $labels.instance }}"
+          description: "Prometheus cannot scrape Node Exporter target {{ $labels.instance }} (job={{ $labels.job }}) for more than 1 minute."
+
+      - alert: ServerMonitoringFailure
+        expr: up{job="node-exporter"} == 0 or absent(up{job="node-exporter"})
+        for: 3m
+        labels:
+          severity: critical
+          category: availability
+          component: server
+        annotations:
+          summary: "Server monitoring target unavailable ({{ $labels.instance }})"
+          description: "The monitored Linux server target has been unreachable or missing from Prometheus scrape results for over 3 minutes. Verify EC2 instance status, network connectivity, and Docker services."

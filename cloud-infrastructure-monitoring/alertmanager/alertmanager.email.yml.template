@@ -1,0 +1,45 @@
+# ==============================================================================
+# Alertmanager Email Notification Template (Optional)
+# Render securely using envsubst before starting Alertmanager:
+#   set -a; source .env; set +a
+#   envsubst < alertmanager/alertmanager.email.yml.template > alertmanager/alertmanager.yml
+# NEVER commit rendered files containing real SMTP passwords to Git.
+# ==============================================================================
+
+global:
+  resolve_timeout: 5m
+  smtp_smarthost: "${SMTP_SMARTHOST}"
+  smtp_from: "${SMTP_FROM}"
+  smtp_auth_username: "${SMTP_AUTH_USERNAME}"
+  smtp_auth_identity: "${SMTP_AUTH_USERNAME}"
+  smtp_auth_password: "${SMTP_AUTH_PASSWORD}"
+  smtp_require_tls: true
+
+route:
+  group_by: ["alertname", "severity", "instance"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  receiver: "cloud-support-email"
+  routes:
+    - matchers:
+        - severity="critical"
+      group_wait: 10s
+      repeat_interval: 1h
+      receiver: "cloud-support-email"
+
+receivers:
+  - name: "cloud-support-email"
+    email_configs:
+      - to: "${ALERT_EMAIL_TO}"
+        send_resolved: true
+        headers:
+          Subject: '[{{ .Status | toUpper }}] {{ .CommonLabels.severity | toUpper }} - {{ .CommonLabels.alertname }}'
+
+inhibit_rules:
+  - source_matchers:
+      - alertname="ServerMonitoringFailure"
+      - severity="critical"
+    target_matchers:
+      - alertname="NodeExporterDown"
+    equal: ["instance"]
